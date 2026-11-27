@@ -36,6 +36,11 @@ function gate(line: string): void {
   if (line.includes("\n") || line.includes("\r")) {
     throw new Error("gate failed: entry must be a single line");
   }
+  // No wasted words and no sloppy spacing: a real typed message has no
+  // leading/trailing space and no double space inside.
+  if (line !== line.trim() || line.includes("  ")) {
+    throw new Error("gate failed: entry has leading/trailing or double spaces");
+  }
 }
 
 const OUT = "/output/entry.txt";
@@ -48,7 +53,10 @@ writeFileSync(OUT, LINE + "\n", "utf8");
 // file's own counted text (single trailing newline excluded) must pass the
 // gate too — the scorer gates the file, not the in-memory string, so a future
 // line edit cannot pass the in-memory gate while failing the file gate.
-const written = readFileSync(OUT, "utf8");
+// Decode the raw bytes strictly as UTF-8 as well: the gate requires UTF-8 text,
+// so a file that is not valid UTF-8 must fail here, not on the server.
+const raw = readFileSync(OUT);
+const written = new TextDecoder("utf-8", { fatal: true }).decode(raw);
 if (written !== LINE + "\n") {
   throw new Error("verify failed: /output/entry.txt does not match the entry line");
 }
